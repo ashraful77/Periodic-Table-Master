@@ -34,7 +34,7 @@ jobs:
         with:
           gradle-version: 8.13
 
-      - name: Build APK
+      - name: Build debug APK
         run: gradle assembleDebug
 
       - name: Upload debug APK
@@ -45,25 +45,22 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Prepare release signing key
-        if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' && env.ANDROID_KEY_ALIAS != '' && env.ANDROID_KEY_PASSWORD != '' }}
+      - name: Build signed release APK when signing secrets are configured
+        shell: bash
         run: |
+          if [[ -z "$ANDROID_KEYSTORE_BASE64" || -z "$ANDROID_KEYSTORE_PASSWORD" || -z "$ANDROID_KEY_ALIAS" || -z "$ANDROID_KEY_PASSWORD" ]]; then
+            echo "Signing secrets are not configured; skipping signed release APK."
+            exit 0
+          fi
           echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release-key.jks"
-          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release-key.jks" >> "$GITHUB_ENV"
-
-      - name: Build signed release APK
-        if: ${{ env.ANDROID_KEYSTORE_PATH != '' }}
-        run: gradle assembleRelease
+          export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/release-key.jks"
+          gradle assembleRelease
 
       - name: Upload signed release APK
-        if: ${{ env.ANDROID_KEYSTORE_PATH != '' }}
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: Periodic-Table-Master-signed-release-apk
           path: app/build/outputs/apk/release/app-release.apk
-          if-no-files-found: error
+          if-no-files-found: ignore
           retention-days: 30
-
-      - name: Signing setup reminder
-        if: ${{ env.ANDROID_KEYSTORE_PATH == '' }}
-        run: echo "Release APK not signed: configure the four Android signing repository secrets."

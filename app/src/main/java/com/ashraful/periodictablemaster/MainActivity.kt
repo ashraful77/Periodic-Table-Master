@@ -61,6 +61,7 @@ private val categoryColors = mapOf(
 fun PeriodicTableHome() {
     var search by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf<Element?>(null) }
+    var activeTab by remember { mutableStateOf("TABLE") }
     val matches = remember(search) {
         allElements.filter {
             it.name.contains(search, ignoreCase = true) ||
@@ -86,6 +87,14 @@ fun PeriodicTableHome() {
                 modifier = Modifier.padding(horizontal = 16.dp),
                 style = MaterialTheme.typography.bodyMedium
             )
+            Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = { activeTab = "TABLE" }) { Text("PERIODIC TABLE") }
+                TextButton(onClick = { activeTab = "QUIZ" }) { Text("QUIZ") }
+            }
+            if (activeTab == "QUIZ") {
+                ElementQuizScreen()
+            } else {
             OutlinedTextField(
                 value = search,
                 onValueChange = { search = it },
@@ -151,6 +160,7 @@ fun PeriodicTableHome() {
                         Text(category, fontSize = 10.sp)
                     }
                 }
+            }
             }
         }
     }
@@ -280,5 +290,90 @@ private fun DetailLine(label: String, value: String) {
         Text(label, style = MaterialTheme.typography.bodyMedium)
         Spacer(Modifier.width(12.dp))
         Text(value, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+
+private data class QuizQuestion(
+    val prompt: String,
+    val options: List<String>,
+    val answer: String,
+    val explanation: String
+)
+
+@Composable
+private fun ElementQuizScreen() {
+    val questions = remember {
+        val pool = allElements.filter {
+            it.number in listOf(1, 2, 3, 6, 8, 11, 12, 17, 18, 20, 26, 29, 47, 79, 80, 82, 92, 118)
+        }
+        pool.take(10).mapIndexed { index, element ->
+            val askName = index % 2 == 0
+            val answer = if (askName) element.name else element.symbol
+            val prompt = if (askName) "Which element has the symbol " + element.symbol + "?"
+                else "What is the symbol of " + element.name + "?"
+            val wrong = pool.filter { it.number != element.number }.take(3).map {
+                if (askName) it.name else it.symbol
+            }
+            QuizQuestion(prompt, (wrong + answer).shuffled(), answer,
+                element.name + " (" + element.symbol + ") has atomic number " +
+                    element.number + ". বাংলা নাম: " + element.bengaliName + ".")
+        }
+    }
+    var questionIndex by remember { mutableIntStateOf(0) }
+    var score by remember { mutableIntStateOf(0) }
+    var selectedAnswer by remember { mutableStateOf<String?>(null) }
+
+    Column(
+        modifier = Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Text("ELEMENT QUIZ", style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary)
+        if (questionIndex >= questions.size) {
+            Text("Quiz completed!", style = MaterialTheme.typography.headlineSmall)
+            Text("Your score: " + score + " / " + questions.size,
+                style = MaterialTheme.typography.headlineMedium)
+            Text(if (score >= 8) "Excellent work!" else "Keep practising to improve your score.")
+            TextButton(onClick = {
+                questionIndex = 0
+                score = 0
+                selectedAnswer = null
+            }) { Text("TRY AGAIN") }
+        } else {
+            val q = questions[questionIndex]
+            Text("Question " + (questionIndex + 1) + " of " + questions.size +
+                "  •  Score: " + score, style = MaterialTheme.typography.labelLarge)
+            Text(q.prompt, style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold)
+            q.options.forEach { option ->
+                val chosen = selectedAnswer == option
+                val correctOption = selectedAnswer != null && option == q.answer
+                Card(
+                    modifier = Modifier.fillMaxWidth().clickable(enabled = selectedAnswer == null) {
+                        selectedAnswer = option
+                        if (option == q.answer) score++
+                    },
+                    colors = CardDefaults.cardColors(containerColor = when {
+                        correctOption -> Color(0xFFC8E6C9)
+                        chosen -> Color(0xFFFFCDD2)
+                        else -> MaterialTheme.colorScheme.surfaceVariant
+                    })
+                ) {
+                    Text(option, modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        fontWeight = FontWeight.Medium)
+                }
+            }
+            if (selectedAnswer != null) {
+                Text(if (selectedAnswer == q.answer) "Correct!"
+                    else "Incorrect. Correct answer: " + q.answer,
+                    fontWeight = FontWeight.Bold)
+                Text(q.explanation, style = MaterialTheme.typography.bodyMedium)
+                TextButton(onClick = { questionIndex++; selectedAnswer = null }) {
+                    Text(if (questionIndex == questions.lastIndex) "SEE RESULT" else "NEXT QUESTION")
+                }
+            }
+        }
     }
 }

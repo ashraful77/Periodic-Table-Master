@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -32,6 +33,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
 import com.ashraful.periodictablemaster.ui.theme.PeriodicTableMasterTheme
 
 class MainActivity : ComponentActivity() {
@@ -154,17 +156,55 @@ fun PeriodicTableHome() {
     }
 
     selected?.let { element ->
+        val estimatedMassNumber = element.atomicMass.trim('[', ']').toDoubleOrNull()?.roundToInt()
+        val estimatedNeutrons = estimatedMassNumber?.let { (it - element.number).coerceAtLeast(0) }
         AlertDialog(
             onDismissRequest = { selected = null },
-            title = { Text("${element.name} (${element.symbol})") },
+            title = {
+                Column {
+                    Text("${element.name} (${element.symbol})")
+                    Text(
+                        element.bengaliName,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.secondary
+                    )
+                }
+            },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("বাংলা নাম: ${element.bengaliName}")
-                    Text("Atomic number: ${element.number}")
-                    Text("Atomic mass: ${element.atomicMass}")
-                    Text("Group: ${element.group}")
-                    Text("Period: ${element.period}")
-                    Text("Category: ${element.category}")
+                Column(
+                    modifier = Modifier.fillMaxWidth().height(420.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    DetailSectionTitle("BASIC INFORMATION")
+                    DetailLine("Atomic number", element.number.toString())
+                    DetailLine("Element symbol", element.symbol)
+                    DetailLine("English name", element.name)
+                    DetailLine("বাংলা নাম", element.bengaliName)
+                    DetailLine("Standard atomic mass", element.atomicMass)
+
+                    DetailSectionTitle("ATOMIC STRUCTURE")
+                    DetailLine("Protons", element.number.toString())
+                    DetailLine("Electrons (neutral atom)", element.number.toString())
+                    DetailLine(
+                        "Estimated neutrons",
+                        estimatedNeutrons?.toString() ?: "Not available"
+                    )
+                    Text(
+                        "Neutron count is an estimate based on the rounded atomic mass. Isotopes can have different neutron counts.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    DetailSectionTitle("PERIODIC TABLE POSITION")
+                    DetailLine("Group", element.group.toString())
+                    DetailLine("Period", element.period.toString())
+                    DetailLine("Element family", element.category)
+
+                    DetailSectionTitle("ABOUT THIS DATA")
+                    Text(
+                        "Atomic number identifies the element and equals the number of protons. A neutral atom has the same number of electrons. The listed atomic mass is the standard atomic weight where available; bracketed values represent a mass number for elements without a standard atomic weight.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
                 }
             },
             confirmButton = {
@@ -217,5 +257,28 @@ private fun PeriodicRow(
                 }
             }
         }
+    }
+}
+
+
+@Composable
+private fun DetailSectionTitle(title: String) {
+    Text(
+        title,
+        color = MaterialTheme.colorScheme.primary,
+        fontWeight = FontWeight.ExtraBold,
+        style = MaterialTheme.typography.labelLarge
+    )
+}
+
+@Composable
+private fun DetailLine(label: String, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyMedium)
+        Spacer(Modifier.width(12.dp))
+        Text(value, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
     }
 }
